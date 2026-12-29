@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>PATHFINDER R51 — UAE Streets &amp; Al Hajar Touge</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23941a24'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='14' fill='%23f5f5f5'%3ER51%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="3D UAE Street Racing Viewport"></canvas>
+    <div id="radar-flash-overlay"></div>
+
+    <!-- LOADING SCREEN -->
+    <div id="loading-screen">
+      <h1 class="loading-brand">R51 DUBAI</h1>
+      <div class="loading-sub" id="loading-status">Building Sheikh Zayed Road &amp; Al Hajar Mountains...</div>
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- TITLE SCREEN -->
+    <div id="title-overlay" class="hidden">
+      <div class="title-top-row">
+        <div class="title-lockup">
+          <h1 class="title-main">PATHFINDER R51</h1>
+          <p class="title-tagline">Dubai Streets · Al Hajar Mountains · Jebel Jais Touge</p>
+        </div>
+        <div class="icon-toolbar">
+          <a class="icon-btn" id="title-preview-btn" href="./car-preview.html" target="_blank" rel="noopener">3D Preview</a>
+          <button class="icon-btn" id="title-controls-btn" type="button">Controls</button>
+          <button class="icon-btn" id="title-settings-btn" type="button">Settings</button>
+          <button class="icon-btn" id="title-mute-btn" type="button" aria-label="Toggle audio">Audio On</button>
+          <button class="icon-btn" id="title-fullscreen-btn" type="button" aria-label="Toggle fullscreen">Fullscreen</button>
+        </div>
+      </div>
+
+      <nav class="title-bottom-nav" aria-label="Game modes">
+        <button class="nav-btn primary" id="btn-drive" type="button">Drive</button>
+        <button class="nav-btn" id="btn-garage" type="button">Garage</button>
+        <button class="nav-btn" id="btn-map" type="button">Map</button>
+        <button class="nav-btn" id="btn-timetrials" type="button">Races &amp; Touge</button>
+      </nav>
+    </div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-wallet-wrap">
+        <button type="button" class="wallet-chip" id="hud-wallet-chip" title="Open Garage (G)">
+          <span class="wallet-currency">AED</span>
+          <span class="wallet-amount" id="hud-wallet-val">25,000</span>
+        </button>
+        <div id="aed-popup-stack" aria-live="polite"></div>
+      </div>
+
+      <button class="icon-btn" id="hud-pause-btn" type="button" title="Pause (Esc)">||</button>
+
+      <div id="tt-hud" class="hidden">
+        <div class="race-hud-top">
+          <span class="race-pos-badge" id="race-pos-badge">1ST / 4</span>
+          <span class="race-gap-pill" id="race-gap-pill"></span>
+          <button type="button" class="race-quit-btn" id="race-quit-btn" title="Exit Race">✕</button>
+        </div>
+        <div id="tt-course-line">JEBEL JAIS UPHILL TOUGE · 1 / 10</div>
+        <div id="tt-timer">00:00.00</div>
+        <div id="race-corner-hint" class="hidden">◀ HAIRPIN LEFT</div>
+      </div>
+
+      <div id="race-countdown" class="hidden">3</div>
+
+      <div id="toast-banner" class="hidden"></div>
+
+      <div id="enter-car-prompt" class="hidden">
+        <span>Nissan Pathfinder R51</span>
+        <span class="kbd-badge">F</span>
+        <span>Enter</span>
+      </div>
+
+      <div id="minimap-wrap" title="Open Dubai &amp; Al Hajar Map (M)">
+        <div class="minimap-circle-box">
+          <canvas id="minimap-canvas" width="272" height="272"></canvas>
+          <div id="minimap-north">N</div>
+        </div>
+        <div class="street-readout">
+          <div id="hud-street-name">Sheikh Zayed Road (E11)</div>
+          <div id="hud-gps-sub">Limit 100 km/h</div>
+        </div>
+      </div>
+
+      <div id="speedo-wrap">
+        <div class="drivetrain-hud" id="drivetrain-hud">
+          <span class="ind-arrow" id="hud-ind-left" aria-hidden="true">◀</span>
+          <div class="drive-mode-pills" role="group" aria-label="Drive mode">
+            <button type="button" class="dm-pill active" data-drive-mode="2WD" title="Rear-Wheel Drive (1)">2WD</button>
+            <button type="button" class="dm-pill" data-drive-mode="4H" title="4WD High (2)">4H</button>
+            <button type="button" class="dm-pill" data-drive-mode="4LO" title="4WD Low — Engage when stopped (3)">4LO</button>
+          </div>
+          <button type="button" class="tcs-lamp" id="hud-tcs-btn" title="Toggle Traction Control (N)">TCS ON</button>
+          <span class="ind-arrow" id="hud-ind-right" aria-hidden="true">▶</span>
+        </div>
+        <div class="speed-row">
+          <div id="hud-speed">0</div>
+          <div class="gear-unit-col">
+            <div id="hud-gear">D1</div>
+            <div class="speed-unit">KM/H</div>
+          </div>
+        </div>
+        <div id="rpm-bar" aria-hidden="true"></div>
+        <div class="nitro-row" aria-label="Nitrous boost and drift status">
+          <span class="drift-pill hidden" id="hud-drift-pill">DRIFT</span>
+          <div class="nitro-meter-wrap hidden" id="hud-nitro-wrap">
+            <span class="nitro-label">N2O</span>
+            <div class="nitro-track"><div id="hud-nitro-fill"></div></div>
+          </div>
+        </div>
+        <div class="odo-row">
+          <span id="hud-cam-pill">Chase · C</span>
+          <span id="hud-odo">0.0 KM</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GARAGE OVERLAY (Black Box NFS / PS1 Performance & Visual Shop) -->
+    <div id="garage-overlay" class="hidden">
+      <div class="garage-header">
+        <div class="garage-header-left">
+          <button class="icon-btn" id="garage-back-btn" type="button">Back</button>
+          <div class="garage-cam-bar" role="group" aria-label="Garage camera angle">
+            <button class="garage-cam-btn active" data-garage-cam="front" type="button">Front 3/4</button>
+            <button class="garage-cam-btn" data-garage-cam="side" type="button">Side</button>
+            <button class="garage-cam-btn" data-garage-cam="rear" type="button">Rear 3/4</button>
+            <button class="garage-cam-btn" data-garage-cam="orbit" type="button">Auto Orbit</button>
+          </div>
+        </div>
+        <div class="garage-header-right">
+          <div class="wallet-chip" id="garage-wallet-chip">
+            <span class="wallet-currency">AED</span>
+            <span class="wallet-amount" id="garage-wallet-val">25,000</span>
+          </div>
+          <button class="icon-btn" id="garage-lights-btn" type="button">Headlights: On</button>
+          <button class="nav-btn primary" id="garage-drive-btn" type="button">Drive</button>
+        </div>
+      </div>
+
+      <div class="garage-body">
+        <aside class="garage-panel" aria-label="Garage Customization &amp; Upgrades">
+          <div class="garage-car-header">
+            <div class="garage-car-title-row">
+              <h2>2007 Pathfinder R51 SE</h2>
+              <span class="garage-pi-badge" id="garage-pi-badge">PI 460 · B</span>
+            </div>
+            <p class="garage-hp-line" id="garage-hp-line">400 HP · 4.0L VQ40DE V6 · Stock</p>
+          </div>
+
+          <div class="garage-stats" id="garage-stats">
+            <div class="stat-row">
+              <span class="stat-label">SPEED</span>
+              <div class="stat-bar-track">
+                <div class="stat-bar-preview" id="stat-speed-preview"></div>
+                <div class="stat-bar-fill" id="stat-speed-bar"></div>
+              </div>
+              <span class="stat-val" id="stat-speed-val">62</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">ACCEL</span>
+              <div class="stat-bar-track">
+                <div class="stat-bar-preview" id="stat-accel-preview"></div>
+                <div class="stat-bar-fill" id="stat-accel-bar"></div>
+              </div>
+              <span class="stat-val" id="stat-accel-val">58</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">HANDLING</span>
+              <div class="stat-bar-track">
+                <div class="stat-bar-preview" id="stat-handling-preview"></div>
+                <div class="stat-bar-fill" id="stat-handling-bar"></div>
+              </div>
+              <span class="stat-val" id="stat-handling-val">55</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">BRAKING</span>
+              <div class="stat-bar-track">
+                <div class="stat-bar-preview" id="stat-braking-preview"></div>
+                <div class="stat-bar-fill" id="stat-braking-bar"></div>
+              </div>
+              <span class="stat-val" id="stat-braking-val">54</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">NITROUS</span>
+              <div class="stat-bar-track">
+                <div class="stat-bar-preview" id="stat-nitrous-preview"></div>
+                <div class="stat-bar-fill" id="stat-nitrous-bar"></div>
+              </div>
+              <span class="stat-val" id="stat-nitrous-val">0</span>
+            </div>
+          </div>
+
+          <div class="garage-tabs" role="tablist">
+            <button type="button" class="garage-tab-btn active" data-garage-tab="paint" role="tab">Paint &amp; Plate</button>
+            <button type="button" class="garage-tab-btn" data-garage-tab="body" role="tab">Body &amp; Aero</button>
+            <button type="button" class="garage-tab-btn" data-garage-tab="wheels" role="tab">Wheels &amp; Lights</button>
+            <button type="button" class="garage-tab-btn" data-garage-tab="performance" role="tab">Performance</button>
+          </div>
+
+          <div class="garage-tab-content" id="garage-tab-content">
+            <div class="garage-pane" id="garage-pane-paint">
+              <div class="garage-section">
+                <div class="garage-section-head">
+                  <span class="garage-section-title">Factory &amp; Custom Paint</span>
+                  <span class="swatch-label" id="garage-paint-name">Red Brawn</span>
+                </div>
+                <div class="swatch-row" id="garage-swatches"></div>
+              </div>
+              <div class="garage-section">
+                <div class="garage-section-head">
+                  <span class="garage-section-title">Paint Finish</span>
+                </div>
+                <div class="segmented-group garage-finish-group" id="garage-finish-group"></div>
+              </div>
+              <div class="garage-section">
+                <div class="garage-section-head">
+                  <span class="garage-section-title">Custom Dubai License Plate</span>
+                  <span class="garage-price-tag" id="garage-plate-price">FREE</span>
+                </div>
+                <div class="plate-editor">
+                  <div class="plate-preview" aria-label="Dubai license plate preview">
+                    <span class="plate-dubai-word">DUBAI</span>
+                    <span class="plate-preview-code" id="plate-preview-code">R</span>
+                    <span class="plate-preview-num" id="plate-preview-num">51074</span>
+                  </div>
+                  <div class="plate-inputs">
+                    <input id="plate-code-input" type="text" maxlength="1" value="R" aria-label="Plate code" placeholder="R" />
+                    <input id="plate-number-input" type="text" maxlength="5" value="51074" aria-label="Plate number" placeholder="51074" />
+                    <button type="button" class="garage-action-btn" id="plate-apply-btn">Apply</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="garage-pane hidden" id="garage-pane-body"></div>
+            <div class="garage-pane hidden" id="garage-pane-wheels"></div>
+            <div class="garage-pane hidden" id="garage-pane-performance"></div>
+          </div>
+
+          <div class="garage-hint">Drag 3D viewport to inspect · Hover parts to preview live</div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- PHOTO MODE OVERLAY -->
+    <div id="photo-overlay" class="hidden">
+      <div class="garage-header">
+        <button class="icon-btn" id="photo-exit-btn" type="button">Exit Photo Mode (V)</button>
+        <div class="icon-toolbar">
+          <button class="icon-btn" id="photo-hide-btn" type="button">Hide tools</button>
+          <button class="nav-btn primary" id="photo-save-btn" type="button" style="padding: 9px 20px">Save PNG</button>
+        </div>
+      </div>
+
+      <div class="photo-bar" id="photo-tools-bar">
+        <div class="slider-field">
+          <label><span>Focal length</span><span id="photo-fov-val">44 mm</span></label>
+          <input id="photo-fov" type="range" min="24" max="85" value="44" />
+        </div>
+        <div class="slider-field">
+          <label><span>Camera height</span><span id="photo-height-val">1.6 m</span></label>
+          <input id="photo-height" type="range" min="0.5" max="8.0" step="0.1" value="1.6" />
+        </div>
+        <div class="slider-field">
+          <label><span>Exposure</span><span id="photo-exp-val">0.0 EV</span></label>
+          <input id="photo-exp" type="range" min="-1.2" max="1.2" step="0.1" value="0" />
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-secondary)">Drag viewport to orbit · Scroll to zoom</div>
+      </div>
+    </div>
+
+    <!-- PAUSE MENU MODAL -->
+    <div id="pause-modal" class="modal-backdrop hidden">
+      <div class="modal-panel pause-panel">
+        <div class="pause-street" id="pause-street-label">SHEIKH ZAYED ROAD (E11)</div>
+        <h2 style="font-family: var(--font-display); margin: 0">Paused</h2>
+        <div class="pause-list">
+          <button class="primary" id="pause-resume-btn" type="button">Resume</button>
+          <button id="pause-garage-btn" type="button">Garage &amp; Upgrades</button>
+          <button id="pause-map-btn" type="button">Dubai &amp; Al Hajar Map</button>
+          <button id="pause-photo-btn" type="button">Photo mode</button>
+          <button id="pause-tt-btn" type="button">Races &amp; Touge</button>
+          <button id="pause-settings-btn" type="button">Settings</button>
+          <button id="pause-controls-btn" type="button">Controls</button>
+          <button id="pause-title-btn" type="button">Title screen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2>Settings</h2>
+          <button class="icon-btn" data-close-modal="settings-modal" type="button">Close</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Time of day</div>
+            <div class="setting-desc">Switch between crisp Dubai day, golden sunset, or illuminated night</div>
+          </div>
+          <div class="segmented-group" id="setting-tod">
+            <button class="seg-btn active" data-value="day" type="button">Day</button>
+            <button class="seg-btn" data-value="sunset" type="button">Sunset</button>
+            <button class="seg-btn" data-value="night" type="button">Night</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">PS1 Graphics Preset</div>
+            <div class="setting-desc">Internal retro resolution (320p / 360p / 480p), Bayer dithering &amp; shadows</div>
+          </div>
+          <div class="segmented-group" id="setting-graphics">
+            <button class="seg-btn" data-value="low" type="button">Low</button>
+            <button class="seg-btn active" data-value="medium" type="button">Medium</button>
+            <button class="seg-btn" data-value="high" type="button">High</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Volume</div>
+            <div class="setting-desc">V6 engine, supercharger, N2O, tire slip, horn, and ambience</div>
+          </div>
+          <input id="setting-volume" type="range" min="0" max="100" value="70" style="width: 145px; accent-color: var(--accent-amber)" />
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">UAE Traffic</div>
+            <div class="setting-desc">RTA taxis, Gulf SUVs, sedans, and pedestrians</div>
+          </div>
+          <input id="setting-traffic" class="toggle-switch" type="checkbox" checked />
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Instruments</div>
+            <div class="setting-desc">Show minimap, speedometer, tachometer, and AED counter</div>
+          </div>
+          <input id="setting-hud" class="toggle-switch" type="checkbox" checked />
+        </div>
+      </div>
+    </div>
+
+    <!-- RACES & MOUNTAIN TOUGE MODAL -->
+    <div id="timetrials-modal" class="modal-backdrop hidden">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2>Races &amp; Mountain Touge</h2>
+          <button class="icon-btn" data-close-modal="timetrials-modal" type="button">Close</button>
+        </div>
+        <div class="race-controls-bar">
+          <div class="race-filter-tabs" id="race-filter-tabs">
+            <button type="button" class="seg-btn active" data-race-cat="all">All Events</button>
+            <button type="button" class="seg-btn" data-race-cat="touge">Mountain Touge</button>
+            <button type="button" class="seg-btn" data-race-cat="street">Dubai Streets</button>
+          </div>
+          <div class="race-difficulty-row">
+            <span class="race-diff-label">AI Difficulty</span>
+            <div class="segmented-group" id="race-difficulty-tabs">
+              <button type="button" class="seg-btn" data-difficulty="easy">Easy</button>
+              <button type="button" class="seg-btn active" data-difficulty="medium">Medium</button>
+              <button type="button" class="seg-btn" data-difficulty="hard">Hard</button>
+            </div>
+          </div>
+        </div>
+        <div class="tt-course-list" id="tt-course-list"></div>
+      </div>
+    </div>
+
+    <!-- CONTROLS MODAL -->
+    <div id="controls-modal" class="modal-backdrop hidden">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2>Controls</h2>
+          <button class="icon-btn" data-close-modal="controls-modal" type="button">Close</button>
+        </div>
+        <div class="controls-grid">
+          <div class="control-line"><span>Accelerate / Brake &amp; Reverse</span><span class="kbd-badge">W / S</span></div>
+          <div class="control-line"><span>Steer</span><span class="kbd-badge">A / D</span></div>
+          <div class="control-line"><span>Handbrake / Drift</span><span class="kbd-badge">Space</span></div>
+          <div class="control-line"><span>Nitrous N2O Boost (Stage 1+)</span><span class="kbd-badge">Shift</span></div>
+          <div class="control-line"><span>Drive Mode (2WD / 4H / 4LO)</span><span class="kbd-badge">1 2 3 / B</span></div>
+          <div class="control-line"><span>Traction Control (TCS On/Off)</span><span class="kbd-badge">N</span></div>
+          <div class="control-line"><span>Camera (Chase / Hood / Cockpit)</span><span class="kbd-badge">C</span></div>
+          <div class="control-line"><span>Indicators / Hazards</span><span class="kbd-badge">Z / X / E</span></div>
+          <div class="control-line"><span>Look behind / Orbit</span><span class="kbd-badge">Q / Drag</span></div>
+          <div class="control-line"><span>Headlights / SUV Horn</span><span class="kbd-badge">L / H</span></div>
+          <div class="control-line"><span>Exit / Enter Pathfinder</span><span class="kbd-badge">F</span></div>
+          <div class="control-line"><span>Reset to road</span><span class="kbd-badge">R</span></div>
+          <div class="control-line"><span>Map / Garage / Races &amp; Touge</span><span class="kbd-badge">M / G / T</span></div>
+          <div class="control-line"><span>Photo mode / Toggle HUD</span><span class="kbd-badge">V / U</span></div>
+          <div class="control-line"><span>Pause menu</span><span class="kbd-badge">Esc</span></div>
+        </div>
+        <p style="margin: 16px 0 0; font-size: 0.8rem; color: var(--text-secondary)">
+          Gamepad: RT/LT gas &amp; brake, Left stick steer, B handbrake, A/X Nitrous N2O, Y camera, D-pad Left/Right drive mode, D-pad Down TCS, RB horn.
+        </p>
+      </div>
+    </div>
+
+    <!-- FULL INTERACTIVE DUBAI & AL HAJAR MAP MODAL -->
+    <div id="map-modal" class="modal-backdrop hidden">
+      <div class="modal-panel map-modal-panel">
+        <aside class="map-sidebar">
+          <div class="map-sidebar-head">
+            <h2>Dubai &amp; Al Hajar Map</h2>
+            <input id="map-search-input" type="search" placeholder="Search landmarks, summit, touge..." />
+          </div>
+          <div id="map-destinations-list"></div>
+        </aside>
+        <div class="map-canvas-area">
+          <canvas id="full-map-canvas"></canvas>
+          <div class="map-floating-controls">
+            <button class="icon-btn" id="map-zoom-in" type="button" title="Zoom in">+</button>
+            <button class="icon-btn" id="map-zoom-out" type="button" title="Zoom out">−</button>
+            <button class="icon-btn" id="map-center-btn" type="button">Center</button>
+            <button class="icon-btn" id="map-mountains-btn" type="button">Mountains</button>
+            <button class="icon-btn" id="map-fit-btn" type="button">Full Map</button>
+            <button class="icon-btn" data-close-modal="map-modal" type="button">Close</button>
+          </div>
+          <div class="map-bottom-bar">
+            <button class="icon-btn hidden" id="map-clear-gps-btn" type="button">Clear GPS</button>
+            <button class="icon-btn hidden" id="map-fasttravel-btn" type="button">Fast Travel Here</button>
+            <button class="nav-btn primary hidden" id="map-teleport-btn" type="button" style="padding: 9px 18px">Set GPS Route</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="touch-controls">
+      <div class="touch-top-pills">
+        <button class="touch-pill" id="touch-drive-mode" type="button">2WD</button>
+        <button class="touch-pill" id="touch-tcs" type="button">TCS ON</button>
+        <button class="touch-pill" id="touch-cam" type="button">CAM</button>
+      </div>
+      <div class="touch-cluster touch-left">
+        <button class="touch-btn" id="touch-left" type="button">◀</button>
+        <button class="touch-btn" id="touch-right" type="button">▶</button>
+      </div>
+      <div class="touch-cluster touch-right">
+        <button class="touch-btn nitro hidden" id="touch-nitro" type="button">N2O</button>
+        <button class="touch-btn" id="touch-handbrake" type="button">HB</button>
+        <button class="touch-btn" id="touch-brake" type="button">BRK</button>
+        <button class="touch-btn gas" id="touch-gas" type="button">GAS</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
